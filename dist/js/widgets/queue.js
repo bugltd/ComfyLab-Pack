@@ -52,7 +52,7 @@ export function QUEUE_STATUS(node, inputName, _inputData, app) {
     };
     const original_api_interrupt = api.interrupt;
     api.interrupt = async function (...args) {
-        await original_api_interrupt.apply(this, ...args);
+        await original_api_interrupt.apply(this, args);
         widget.label = 'Interrupted';
         reset();
     };
