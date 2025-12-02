@@ -251,7 +251,7 @@ class XYPlotRender:
         plot_config_header=None,
         plot_config_footer=None,
     ):
-        if xy_plot_data.index == 0:
+        if xy_plot_data.index == 0 or self.pager is None:
             self.pager = Pager(
                 xy_plot_data, (dim1_header_format, dim2_header_format), direction
             )
