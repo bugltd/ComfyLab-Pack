@@ -49,6 +49,12 @@ For more detailed explanations, please check the [core concepts](./0%20-%20core%
 
 - enter here a template string, following the syntax of Python string `format()` method
 - the `{dim1}` and `{dim2}` placeholders will be replaced by the current dim1 / dim2 value
+- safe string expressions can trim or clean values directly inside the placeholder:
+  - `{dim1[:20]}` keeps the first 20 characters
+  - `{dim1[10:]}` removes the first 10 characters
+  - `{dim1.replace("C:/models/", "")}` removes a specific string
+  - `{dim1.removeprefix("epoch_")}` and `{dim1.removesuffix(".safetensors")}` remove only a matching prefix or suffix
+  - use forward slashes in paths, or escape Windows backslashes, for example `J:\\models\\loras\\`
 - very handy if you want to prefix the row / column headers, for example:
   - if you have CFG values in dim1, by default the headers will be `7.5`, `8`, ...
   - just change the dim1 header format to `CFG: {dim1}` and you will get: `CFG: 7.5`, `CFG: 8`, ...
@@ -83,3 +89,36 @@ For more detailed explanations, please check the [core concepts](./0%20-%20core%
 | :---------: | :---: | :---------------------: | :--------------------------------------------- |
 |    grid     | IMAGE |    generated grid(s)    | outputs when enough images have been collected |
 |    image    | IMAGE | image received in input | individual image as received in input          |
+
+## XY Plot: Select Cell
+
+Select one original image or video from the plot by its visual position, using an Excel-style cell such as `A1`, `B2`, or `C3`. The `direction` setting must match the image or video plot renderer.
+
+Connect the individual media stream—the same IMAGE or VIDEO sent to the renderer or cache—to the selector's `image` socket. The socket retains its original name for compatibility with existing workflows.
+
+- Use `selected_image` with Preview Image or Save Image.
+- Use `selected_video` with Save Video. The selected video retains its original frames, FPS, and audio.
+- When the complete plot is available in the persistent XY cache, the selected cell can be loaded directly without regenerating the other cells.
+
+## Persistent cache and preview nodes
+
+The image and video cache fingerprints the effective generation branch for each
+DIM1/DIM2 cell. Reordering a list or removing an entry does not invalidate the
+unchanged cells.
+
+The ComfyUI core **Preview as Text** (`PreviewAny`) node is safe to use while
+inspecting values in an XY workflow. It submits only its connected `source`
+value and does not store its last displayed text as a generation input.
+
+The widely used pysssss **Show Text** (`ShowText|pysssss`) node stores its last
+displayed result in `text_0`, `text_1`, and similar widget fields. ComfyLab's XY
+cache ignores those saved display fields when the node has a live `text`
+connection, so the node can remain in the generation path without invalidating
+otherwise identical cells.
+
+> [!WARNING]
+> Other third-party inspection or preview nodes may persist their displayed
+> result as a normal prompt input. If adding one causes unchanged cells to
+> regenerate, place it on a separate inspection branch or use the core
+> **Preview as Text** node. Unknown node-specific UI state is intentionally not
+> ignored automatically because it may be a real generation input.

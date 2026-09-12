@@ -5,13 +5,12 @@ from PIL import Image
 import numpy as np
 import torch  # type: ignore
 import re
-import math
 
 import folder_paths  # type: ignore
-import comfy.utils
 
 from ..collection.register_nodes import register_node
 from ..shared.utils import ANY_TYPE, pillow_to_tensor
+from ..shared.formatting import format_string
 
 
 @register_node('Format: String', 'utils')
@@ -32,7 +31,7 @@ class FormatString:
                     {
                         'default': 'first arg by name: {arg0}, second by index: {1}',
                         'multiline': False,
-                        'tooltip': "placeholders can be either '{arg0}', '{arg1}, ... or '{0}', '{1}', ...",
+                        'tooltip': "placeholders can be either '{arg0}', '{arg1}', ... or '{0}', '{1}', ...; string expressions such as {arg0[:20]} and replace(...) are also supported",
                     },
                 ),
             }
@@ -48,11 +47,11 @@ class FormatString:
     FUNCTION = 'run'
     RETURN_TYPES = ('STRING',)
     RETURN_NAMES = ('formatted',)
-    DESCRIPTION = "Format a string, with any number of inputs.\nPlaceholders can be either '{arg0}', '{arg1}, ... or '{0}', '{1}', ...\nInputs can be strings, integers, floats, booleans.\nSearch for 'python format' for all configuration options, there are many!"
+    DESCRIPTION = "Format a string, with any number of inputs.\nPlaceholders can be either '{arg0}', '{arg1}', ... or '{0}', '{1}', ...\nString expressions support slicing and cleanup, for example '{arg0[:20]}' or '{arg0.replace(\"old\", \"\")}'.\nInputs can be strings, integers, floats, booleans.\nSearch for 'python format' for all configuration options, there are many!"
 
     def run(self, format: str, **kw):
         # handle both index and name references
-        output = format.format(*kw.values(), **kw)
+        output = format_string(format, *kw.values(), **kw)
 
         return (output,)
 
@@ -75,7 +74,7 @@ class FormatMultiline:
                     {
                         'default': 'first arg by name: {arg0}\nsecond by index: {1}',
                         'multiline': True,
-                        'tooltip': "placeholders can be either '{arg0}', '{arg1}, ... or '{0}', '{1}', ...",
+                        'tooltip': "placeholders can be either '{arg0}', '{arg1}', ... or '{0}', '{1}', ...; string expressions such as {arg0[:20]} and replace(...) are also supported",
                     },
                 ),
             }
@@ -91,11 +90,11 @@ class FormatMultiline:
     FUNCTION = 'run'
     RETURN_TYPES = ('STRING',)
     RETURN_NAMES = ('formatted',)
-    DESCRIPTION = "Format a multiline string, with any number of inputs.\nPlaceholders can be either '{arg0}', '{arg1}, ... or '{0}', '{1}', ...\nInputs can be strings, integers, floats, booleans."
+    DESCRIPTION = "Format a multiline string, with any number of inputs.\nPlaceholders can be either '{arg0}', '{arg1}', ... or '{0}', '{1}', ...\nString expressions support slicing and cleanup, for example '{arg0[:20]}' or '{arg0.replace(\"old\", \"\")}'.\nInputs can be strings, integers, floats, booleans."
 
     def run(self, format: str, **kw):
         # handle both index and name references
-        output = format.format(*kw.values(), **kw)
+        output = format_string(format, *kw.values(), **kw)
 
         return (output,)
 
@@ -340,86 +339,4 @@ class ResolutionToDims:
         return (
             int(int(m.group(1)) * scale_factor),
             int(int(m.group(2)) * scale_factor),
-        )
-
-
-@register_node('Image: Downscale to Total Pixels', 'utils')
-class ImageDownscaleToTotalPixels:
-    upscale_methods = ['nearest-exact', 'bilinear', 'area', 'bicubic', 'lanczos']
-
-    def __init__(self):
-        pass
-
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            'required': {
-                'image': ('IMAGE',),
-                'downscale_method': (
-                    s.upscale_methods,
-                    {'default': 'lanczos', 'tooltip': 'downscale method'},
-                ),
-                'megapixels': (
-                    'FLOAT',
-                    {
-                        'default': 1,
-                        'min': 0,
-                        'max': 16,
-                        'step': 0.1,
-                        'tooltip': 'target size in megapixels',
-                    },
-                ),
-                'multiple_of': (
-                    'INT',
-                    {
-                        'default': 0,
-                        'min': 0,
-                        'tooltip': 'if > 0, ensure the dimension are multiple of this number',
-                    },
-                ),
-            }
-        }
-
-    FUNCTION = 'run'
-    RETURN_TYPES = ('IMAGE', 'INT', 'INT', 'FLOAT')
-    RETURN_NAMES = ('image', 'width', 'height', 'actual_size')
-    OUTPUT_TOOLTIPS = ('downscaled image', 'width', 'height', 'actual size in MP')
-    DESCRIPTION = 'Downscale an image to match target size in megapuxels.\nIf the image is smaller than the target size, it is kept as is.\nNote: image may be cropped, to prevent stretching and preserve aspect ratio.'
-
-    def run(self, image, downscale_method, megapixels, multiple_of):
-        orig_samples = image.movedim(-1, 1)
-        orig_width = orig_samples.shape[3]
-        orig_height = orig_samples.shape[2]
-        orig_total = orig_width * orig_height
-        target_total = int(megapixels * 1024 * 1024)
-
-        if orig_total <= target_total:
-            return (image, orig_width, orig_height)
-
-        scale_by = math.sqrt(target_total / orig_total)
-        target_width = (
-            round(orig_width * scale_by)
-            if multiple_of == 0
-            else round(orig_width * scale_by / multiple_of) * multiple_of
-        )
-        # we calculate height differently, to respect aspect ratio rather more that target size
-        target_height = (
-            round(orig_height * target_width / orig_width)
-            if multiple_of == 0
-            else round(orig_height * target_width / (orig_width * multiple_of))
-            * multiple_of
-        )
-
-        # allow cropping to avoid deformation
-        s = comfy.utils.common_upscale(
-            orig_samples, target_width, target_height, downscale_method, 'center'
-        )
-        target_width = s.shape[3]
-        target_height = s.shape[2]
-        s = s.movedim(1, -1)
-        return (
-            s,
-            target_width,
-            target_height,
-            target_width * target_height / (1024 * 1024),
         )

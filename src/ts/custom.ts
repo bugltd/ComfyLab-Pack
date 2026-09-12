@@ -50,6 +50,36 @@ const customLabels = {
 			dim2_header_format: 'dim2: header format',
 		},
 	},
+	XYPlotVideoCache: {
+		input: {
+			xy_plot_data: 'XY plot data (opt)',
+		},
+		widget: {
+			fps: 'fallback FPS',
+			cache_mode: 'cache mode',
+			cache_key: 'cache namespace',
+			max_cache_mb: 'max cache (MB)',
+		},
+	},
+	XYPlotVideoRender: {
+		input: {
+			xy_plot_data: 'XY plot data',
+			plot_config_grid: 'config: grid (opt)',
+			plot_config_header: 'config: header (opt)',
+			plot_config_footer: 'config: footer (opt)',
+		},
+		widget: {
+			dim1_header_format: 'dim1: header format',
+			dim2_header_format: 'dim2: header format',
+			audio_mode: 'audio',
+			audio_cell: 'audio cell',
+			temporal_padding: 'short video padding',
+			resolution_mode: 'cell resolution',
+			resize_mode: 'resize mode',
+			spatial_padding_color: 'aspect-ratio padding',
+			fps: 'output FPS',
+		},
+	},
 	PlotConfigGrid: {
 		widget: {
 			gap: 'gap (between cells)',
@@ -186,24 +216,6 @@ const customLabels = {
 	ResolutionToDims: {
 		widget: {
 			scale_factor: 'scale factor',
-		},
-	},
-	ImageDownscaleToTotalPixels: {
-		widget: {
-			downscale_method: 'downscale method',
-			multiple_of: 'multiple of',
-		},
-		output: {
-			actual_size: 'actual size',
-		},
-	},
-	// EXPERIMENTAL
-	MatchTemplate: {
-		output: {
-			detected_box: 'detected box',
-			debug_detection: 'debug - detection',
-			debug_template_mask: 'debug - template (mask)',
-			debug_template_image: 'debug - template (image)',
 		},
 	},
 } as const as Record<string, { [key in Scope]?: Record<string, string> }>
